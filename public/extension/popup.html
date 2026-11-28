@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZenParty</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <span class="mark">▶</span>
+      <span>ZenParty</span>
+    </div>
+    <span class="version" id="version">v1.0.0</span>
+  </header>
+
+  <p class="intro">Synchronisez la vidéo de l'onglet actif avec votre salon.</p>
+
+  <div class="tabs" role="tablist" aria-label="Panneaux ZenParty">
+    <button class="tab" type="button" role="tab" id="tab-room" data-tab="room"
+            aria-selected="true" aria-controls="panel-room" tabindex="0">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="3"/><path d="M21 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Salon</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-sync" data-tab="sync"
+            aria-selected="false" aria-controls="panel-sync" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      <span>Synchro</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-options" data-tab="options"
+            aria-selected="false" aria-controls="panel-options" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Options</span>
+    </button>
+    <button class="tab" type="button" role="tab" id="tab-status" data-tab="status"
+            aria-selected="false" aria-controls="panel-status" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Statut</span>
+    </button>
+  </div>
+
+  <form id="form" autocomplete="off" novalidate>
+    <div class="panels">
+
+      <!-- ------------------------------------------------ Salon -->
+      <section class="panel" id="panel-room" role="tabpanel" aria-labelledby="tab-room" data-panel="room">
+        <label class="field">
+          <span>Serveur</span>
+          <input id="server" type="text" spellcheck="false" placeholder="wss://zenparty.example">
+        </label>
+
+        <label class="field">
+          <span>Code du salon</span>
+          <input id="room" type="text" spellcheck="false" placeholder="ZEN-402" maxlength="7">
+        </label>
+
+        <label class="field">
+          <span>Pseudo</span>
+          <input id="name" type="text" placeholder="Invité" maxlength="24">
+        </label>
+
+        <label class="switch">
+          <input id="enabled" type="checkbox">
+          <span class="track"><span class="thumb"></span></span>
+          <span class="switch-label">Activer la synchronisation</span>
+        </label>
+
+        <button class="save" type="submit">Enregistrer</button>
+
+        <div class="members">
+          <div class="members-head">
+            <span>Membres du salon</span>
+            <b id="membersCount">—</b>
+          </div>
+          <ul class="members-list" id="membersList">
+            <li class="empty">Connectez-vous pour voir les participants.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------ Synchro -->
+      <section class="panel" id="panel-sync" role="tabpanel" aria-labelledby="tab-sync" data-panel="sync" hidden>
+        <div class="transport">
+          <button class="tbtn" type="button" data-cmd="seek" data-delta="-10" aria-label="Reculer de 10 secondes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+          </button>
+          <button class="tbtn primary" type="button" data-cmd="toggle" id="btnToggle" aria-label="Lecture / pause">
+            <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          </button>
+          <button class="tbtn" type="button" data-cmd="seek" data-delta="10" aria-label="Avancer de 10 secondes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+        </div>
+
+        <div class="readout">
+          <div class="ro"><span>Position</span><b id="readPos">—</b></div>
+          <div class="ro"><span>Décalage</span><b id="readDrift">—</b></div>
+          <div class="ro"><span>État</span><b id="readState">—</b></div>
+        </div>
+
+        <button class="btn-wide" type="button" id="btnResync">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Resynchroniser maintenant
+        </button>
+
+        <div class="slider-field">
+          <div class="slider-head">
+            <span>Décalage de lecture</span>
+            <b id="offsetValue">0,0 s</b>
+          </div>
+          <input id="syncOffset" type="range" min="-3" max="3" step="0.1" value="0" aria-label="Décalage de lecture">
+          <div class="scale"><span>−3 s</span><span>0</span><span>+3 s</span></div>
+          <p class="note" id="offsetNote">Avance ou retarde votre lecteur par rapport au salon.</p>
+        </div>
+
+        <p class="note viewer-note" id="viewerNote" hidden>Mode spectateur : vous recevez la synchronisation, vous ne la commandez pas.</p>
+      </section>
+
+      <!-- ------------------------------------------------ Options -->
+      <section class="panel" id="panel-options" role="tabpanel" aria-labelledby="tab-options" data-panel="options" hidden>
+        <div class="field">
+          <span>Mode de synchronisation</span>
+          <div class="segmented" role="group" aria-label="Mode de synchronisation">
+            <button class="seg is-on" type="button" data-mode="host">Hôte</button>
+            <button class="seg" type="button" data-mode="viewer">Spectateur</button>
+          </div>
+          <p class="note" id="modeNote">Vos actions (lecture, pause, seek) sont envoyées au salon.</p>
+        </div>
+
+        <div class="row">
+          <label class="field half">
+            <span>Tolérance seek (s)</span>
+            <input id="seekThreshold" type="number" min="0.3" max="5" step="0.1" value="1.2">
+          </label>
+          <label class="field half">
+            <span>Tolérance dérive (s)</span>
+            <input id="driftThreshold" type="number" min="0" max="1" step="0.01" value="0.18">
+          </label>
+        </div>
+
+        <label class="switch">
+          <input id="autoJoin" type="checkbox">
+          <span class="track"><span class="thumb"></span></span>
+          <span class="switch-label">Rejoindre le salon au démarrage</span>
+        </label>
+
+        <button class="save" type="submit">Appliquer les options</button>
+      </section>
+
+      <!-- ------------------------------------------------ Statut -->
+      <section class="panel" id="panel-status" role="tabpanel" aria-labelledby="tab-status" data-panel="status" hidden>
+        <div class="status-hero">
+          <span class="big-dot" id="bigDot"></span>
+          <div class="status-hero-text">
+            <b id="stTitle">Hors ligne</b>
+            <span id="stSub">Aucune connexion active</span>
+          </div>
+        </div>
+
+        <dl class="stats">
+          <div class="stat"><dt>Salon</dt><dd id="stRoom">—</dd></div>
+          <div class="stat"><dt>Serveur</dt><dd id="stServer">—</dd></div>
+          <div class="stat"><dt>Latence</dt><dd id="stRtt">—</dd></div>
+          <div class="stat"><dt>Horloge</dt><dd id="stClock">—</dd></div>
+          <div class="stat"><dt>Participants</dt><dd id="stPeers">—</dd></div>
+          <div class="stat"><dt>Vidéo</dt><dd id="stVideo">—</dd></div>
+        </dl>
+
+        <div class="versions">
+          <span>Extension <b id="stVersion">—</b></span>
+          <span>Protocole <b id="stProto">—</b></span>
+        </div>
+
+        <button class="btn-wide" type="button" id="btnDiag">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copier le diagnostic
+        </button>
+      </section>
+
+    </div>
+  </form>
+
+  <div class="status" id="status">
+    <span class="status-dot"></span>
+    <span class="status-text">Hors ligne</span>
+    <span class="status-peers" id="peers"></span>
+  </div>
+
+  <footer class="foot">
+    <a id="openSite" href="#" target="_blank" rel="noreferrer">Ouvrir le salon sur le site ↗</a>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
