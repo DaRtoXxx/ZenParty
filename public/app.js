@@ -347,6 +347,7 @@
     code = String(code || '').toUpperCase().trim();
     if (!ROOM_RE.test(code)) return;
 
+    window.ZenGateway.detach();
     if (app.client) {
       app.client.disconnect();
       app.client = null;
@@ -360,7 +361,6 @@
     resetChat();
     setConn('connecting');
     $('#roomCode').textContent = code;
-    $('#gatewayLink').href = 'lecteur.html?room=' + encodeURIComponent(code) + '&server=' + encodeURIComponent(app.server);
     $('#bmRoomBadge').textContent = code;
     $('#peerList').textContent = '';
     $('#peerCount').textContent = '1';
@@ -381,6 +381,7 @@
       role: 'web'
     });
     app.client = client;
+    window.ZenGateway.attach(client);
 
     client.on('status', function (status) {
       setConn(status);
@@ -432,6 +433,7 @@
   }
 
   function leaveRoom() {
+    window.ZenGateway.detach();
     if (app.client) {
       app.client.disconnect();
       app.client = null;

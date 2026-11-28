@@ -472,7 +472,7 @@ function handleHello(peer, msg) {
     room: code,
     media: room.media,
     you: peer.id,
-    state: Object.assign({}, room.state, { position: currentPosition(room) }),
+    state: Object.assign({}, room.state, { position: currentPosition(room), baseTime: Date.now() }),
     peers: listPeers(room),
     serverTime: Date.now(),
     serverVersion: pkg.version

@@ -293,7 +293,7 @@ Aucune télémétrie, aucun appel réseau tiers. Le code est lisible et auditabl
 
 ## Lecteur partagé par URL de page
 
-Fonction complémentaire : créez/rejoignez un salon sur le site et choisissez **Ouvrir le lecteur partagé**. Sur `lecteur.html`, collez une adresse HTTPS de page publique puis choisissez **Analyser et partager au salon**. Chaque participant ouvre la même page de lecteur et rejoint le même code ; le flux reçu est chargé automatiquement. Le salon est mis en pause au changement de vidéo. Sur mobile, touchez Lecture si le navigateur refuse la lecture automatique. Vous pouvez aussi fournir une URL directe HTTPS MP4/WebM/HLS.
+Créez ou rejoignez un salon sur le site. Dans le panneau **Vidéo partagée**, collez une adresse HTTPS de page publique puis choisissez **Analyser et partager**. Chaque participant rejoint le même salon sur le site ; le flux reçu est chargé automatiquement dans le lecteur intégré. Le salon est mis en pause au changement de vidéo. Sur mobile, touchez Lecture si le navigateur refuse la lecture automatique. Vous pouvez aussi fournir une URL directe HTTPS MP4/WebM/HLS.
 
 Le serveur récupère le HTML public et recherche les attributs `src` de `<video>` / `<source>` et certaines métadonnées `og:video` / `twitter:player:stream` dont le chemin se termine par `.mp4`, `.webm`, `.m3u8`, etc. Les URL relatives sont résolues par rapport à la page finale après redirection. Pas d'exécution JavaScript, cookies, authentification, analyse du réseau ni intégration de VideoGrabberExtension : les sites qui construisent leurs flux dynamiquement ne sont pas pris en charge. La première source reconnue est utilisée. Le serveur ne relaie pas la vidéo.
 

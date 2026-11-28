@@ -9,6 +9,7 @@
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="gateway.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -242,7 +243,17 @@
                 <span class="pill-soft" id="stateBadge">En pause</span>
               </div>
 
-              <p><a class="btn btn-outline btn-sm" id="gatewayLink" href="lecteur.html">Ouvrir le lecteur partagé</a></p>
+              <section class="gateway" aria-labelledby="gatewayTitle">
+                <h3 id="gatewayTitle">Vidéo partagée</h3>
+                <form id="gatewayForm">
+                  <label for="gatewayUrl">Lien de la page contenant la vidéo</label>
+                  <div class="gateway-row"><input id="gatewayUrl" type="url" maxlength="4096" placeholder="https://exemple.fr/page-video" required><button id="gatewaySubmit" type="submit" disabled>Analyser et partager</button></div>
+                </form>
+                <p class="gateway-note">Utilisez un contenu que vous êtes autorisé à partager. Le flux sera visible par les participants du salon.</p>
+                <p id="gatewayMessage" class="gateway-message" role="status" aria-live="polite">En attente d’une vidéo.</p>
+                <video id="gatewayVideo" controls playsinline preload="metadata" hidden></video>
+                <p id="gatewayPlayerStatus" class="gateway-note" role="status" aria-live="polite"></p>
+              </section>
 
               <div class="peers">
                 <div class="peer-list" id="peerList"></div>
@@ -607,7 +618,9 @@
     <span>La synchronisation a besoin du serveur : lancez <code>node server.js</code> puis ouvrez <code>http://localhost:3000</code>.</span>
   </div>
 
+  <script src="vendor/hls.min.js"></script>
   <script src="zen-core.js"></script>
+  <script src="gateway.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
