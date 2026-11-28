@@ -157,6 +157,9 @@
     this._offsetSamples = [];     // { rtt, offset } — les plus rapides gardés
     this._lastPongAt = 0;
     this._visBound = null;
+    this._resumeBound = null;
+    this._wasHidden = false;
+    this._joined = false;
     this._closedByUser = false;
 
     this._state = { playing: false, position: 0, baseTime: 0, duration: 0 };
@@ -189,6 +192,7 @@
     if (!this.serverUrl) return this._fail('Adresse du serveur manquante.');
     if (!this.room) return this._fail('Code de salon manquant.');
     this._closedByUser = false;
+    this._watchVisibility();
     clearTimeout(this._reconnectTimer);
     this._open();
     return this;
@@ -198,6 +202,7 @@
     var ws = this._ws;
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return this;
 
+    this._joined = false;
     this._setStatus('connecting');
 
     try {
@@ -212,6 +217,7 @@
     var self = this;
 
     ws.onopen = function () {
+      if (self._ws !== ws || self._closedByUser) return;
       self._reconnectAttempts = 0;
       self._setStatus('online');
       self._send({
@@ -226,16 +232,20 @@
     };
 
     ws.onmessage = function (event) {
+      if (self._ws !== ws || self._closedByUser) return;
       self._onMessage(event.data);
     };
 
     ws.onerror = function () {
+      if (self._ws !== ws || self._closedByUser) return;
       if (self.status !== 'online') {
         self._emit('error', new Error('Connexion refusée par le serveur.'));
       }
     };
 
     ws.onclose = function () {
+      if (self._ws !== ws) return;
+      self._joined = false;
       var wasOnline = self.status === 'online';
       self._stopPing();
       self._ws = null;
@@ -283,29 +293,56 @@
    * s'arrêtent, puis reviennent avec un Date.now() qui a sauté. Au retour, on
    * remesure l'horloge serveur immédiatement pour éviter un faux décalage.
    */
+  // Après une suspension mobile, un socket OPEN peut être mort sans événement close.
+  // On renouvelle la connexion et le hello : le serveur renvoie l'état du salon.
+  ZenPartyClient.prototype._resume = function () {
+    if (this._closedByUser || !this.opts.reconnect) return;
+    clearTimeout(this._reconnectTimer);
+    var old = this._ws;
+    this._ws = null;
+    this._joined = false;
+    this._stopPing();
+    if (old) { try { old.close(); } catch (err) {} }
+    this._open();
+  };
+
   ZenPartyClient.prototype._watchVisibility = function () {
     if (this._visBound) return;
     var doc = GLOBAL.document;
     if (!doc || typeof doc.addEventListener !== 'function') return;
     var self = this;
+    this._wasHidden = !!doc.hidden;
     this._visBound = function () {
+      if (doc.hidden) { self._wasHidden = true; return; }
+      if (self._wasHidden) { self._wasHidden = false; self._resume(); }
+    };
+    this._resumeBound = function (event) {
+      if (event && event.type === 'pageshow' && !event.persisted) return;
       if (doc.hidden) return;
-      self._ping();
+      if (event && event.type === 'pageshow') self._wasHidden = false;
+      self._resume();
     };
     doc.addEventListener('visibilitychange', this._visBound);
+    if (GLOBAL.addEventListener) {
+      GLOBAL.addEventListener('pageshow', this._resumeBound);
+      GLOBAL.addEventListener('online', this._resumeBound);
+    }
+  };
+
+  ZenPartyClient.prototype._unwatchVisibility = function () {
+    var doc = GLOBAL.document;
+    if (this._visBound && doc) doc.removeEventListener('visibilitychange', this._visBound);
+    if (this._resumeBound && GLOBAL.removeEventListener) {
+      GLOBAL.removeEventListener('pageshow', this._resumeBound);
+      GLOBAL.removeEventListener('online', this._resumeBound);
+    }
+    this._visBound = this._resumeBound = null;
   };
 
   ZenPartyClient.prototype._stopPing = function () {
     if (this._pingTimer) {
       clearInterval(this._pingTimer);
       this._pingTimer = null;
-    }
-    if (this._visBound) {
-      var doc = GLOBAL.document;
-      if (doc && typeof doc.removeEventListener === 'function') {
-        doc.removeEventListener('visibilitychange', this._visBound);
-      }
-      this._visBound = null;
     }
   };
 
@@ -330,6 +367,7 @@
 
     switch (msg.t) {
       case 'welcome':
+        this._joined = true;
         this._you = msg.you || null;
         if (msg.state) this._applyState(msg.state);
         this._peers = Array.isArray(msg.peers) ? msg.peers : [];
@@ -532,13 +570,15 @@
   };
 
   ZenPartyClient.prototype.isConnected = function () {
-    return this.status === 'online' && !!this._ws && this._ws.readyState === 1;
+    return this._joined && this.status === 'online' && !!this._ws && this._ws.readyState === 1;
   };
 
   ZenPartyClient.prototype.disconnect = function () {
     this._closedByUser = true;
+    this._joined = false;
     clearTimeout(this._reconnectTimer);
     this._stopPing();
+    this._unwatchVisibility();
     if (this._ws) {
       try {
         this._ws.close(1000, 'bye');
@@ -619,15 +659,23 @@
     if (this.opts.autoScan !== false) {
       this._scanTimer = setInterval(function () {
         self._scan();
-      }, 1200);
+      }, 2500);
     }
     this._timer = setInterval(function () {
       self._tick();
     }, SYNC_INTERVAL);
 
     if (typeof MutationObserver === 'function') {
-      this._observer = new MutationObserver(function () {
-        self._queueScan();
+      this._observer = new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var nodes = Array.prototype.slice.call(records[i].addedNodes).concat(Array.prototype.slice.call(records[i].removedNodes));
+          for (var j = 0; j < nodes.length; j++) {
+            var node = nodes[j];
+            if (node.nodeType === 1 && (node.matches('video,iframe') || node.shadowRoot || node.querySelector('video,iframe'))) {
+              self._queueScan(); return;
+            }
+          }
+        }
       });
       var target = document.documentElement || document.body;
       if (target) {
@@ -682,13 +730,28 @@
   };
 
   ZenVideoSync.prototype._scan = function () {
-    var videos;
-    try {
-      videos = document.querySelectorAll('video');
-    } catch (err) {
-      return;
+    // Shadow DOM ouverts et iframes de même origine seulement. Les accès aux
+    // iframes externes sont volontairement ignorés (politique du navigateur).
+    var videos = [];
+    var roots = [document];
+    var visited = [];
+    while (roots.length && visited.length < 100) {
+      var scope = roots.shift();
+      if (!scope || visited.indexOf(scope) !== -1) continue;
+      visited.push(scope);
+      try {
+        var nodes = scope.querySelectorAll('*');
+        for (var i = 0; i < nodes.length; i++) {
+          var node = nodes[i];
+          if (node.localName === 'video') videos.push(node);
+          if (node.shadowRoot) roots.push(node.shadowRoot);
+          if (node.localName === 'iframe') {
+            try { if (node.contentDocument) roots.push(node.contentDocument); } catch (err) {}
+          }
+        }
+      } catch (err) { /* document inaccessible */ }
     }
-    if (!videos || !videos.length) {
+    if (!videos.length) {
       if (this.video) {
         this._detach();
         this.duration = 0;
@@ -697,23 +760,18 @@
       }
       return;
     }
-
     var best = null;
-    var bestScore = -1;
-    for (var i = 0; i < videos.length; i++) {
-      var v = videos[i];
+    var bestScore = -Infinity;
+    for (var j = 0; j < videos.length; j++) {
+      var v = videos[j];
       var rect;
-      try {
-        rect = v.getBoundingClientRect();
-      } catch (err) {
-        continue;
-      }
-      if (rect.width < 40 || rect.height < 40) continue;
-      var score = rect.width * rect.height;
-      if (score > bestScore) {
-        bestScore = score;
-        best = v;
-      }
+      try { rect = v.getBoundingClientRect(); } catch (err) { continue; }
+      var visible = rect.width >= 40 && rect.height >= 40;
+      // Un lecteur effectivement en lecture prime sur une grande vignette.
+      var score = (!v.paused && !v.ended ? 100000000 : 0) +
+        (visible ? 1000000 + Math.min(rect.width * rect.height, 999999) : 0) +
+        (v.readyState >= 2 ? 10000 : 0) + (v === this.video ? 100 : 0);
+      if (score > bestScore) { bestScore = score; best = v; }
     }
     if (!best) best = videos[0];
 

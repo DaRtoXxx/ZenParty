@@ -293,7 +293,7 @@ Aucune télémétrie, aucun appel réseau tiers. Le code est lisible et auditabl
 
 ## Bookmarklet iOS
 
-Safari iOS n'accepte pas les extensions classiques. ZenParty génère donc un **favori JavaScript** qui injecte le client dans la page courante.
+ZenParty génère un **favori JavaScript** qui fonctionne sans extension lorsque le navigateur et le site autorisent son exécution. Il peut être utilisé sur Safari iOS et, selon sa version, Chrome Android.
 
 ### Installation sur iPhone / iPad
 
@@ -302,6 +302,18 @@ Safari iOS n'accepte pas les extensions classiques. ZenParty génère donc un **
 3. Sur iOS, ajoutez n'importe quelle page aux favoris (Partager → **Ajouter aux favoris**), nommez-la « ZenParty ».
 4. Éditez ce favori et remplacez son URL par le code copié via **Copier le code** (tout le code, y compris `javascript:`).
 5. Sur la vidéo, ouvrez la barre d'adresse, tapez « ZenParty » et touchez le favori.
+
+### Android et reprise mobile
+
+Sur Chrome Android, créez un favori, modifiez son adresse pour y coller le code complet `javascript:…`, puis ouvrez la page vidéo dans le navigateur. Tapez le nom du favori dans la barre d'adresse et sélectionnez la suggestion du favori : la procédure et sa disponibilité dépendent de la version du navigateur. Le code appartient à un salon : régénérez le favori si vous changez de salon ou de serveur. Si rien n'apparaît, le navigateur ou le site peut bloquer les favoris JavaScript ; essayez la page de démonstration. Les applications natives ne sont pas prises en charge.
+
+La bulle tactile affiche **Connecté** après confirmation du salon par le serveur. Touchez-la pour voir la vidéo détectée et les commandes ; « Quitter » retire le widget. Le lecteur actif est recherché dans le document, les Shadow DOM ouverts et les iframes de même origine. Les lecteurs internes aux applications, Shadow DOM fermés et iframes d'une autre origine restent inaccessibles.
+
+Au retour d'un onglet masqué ou d'une page restaurée, ainsi qu'au retour du réseau, le client reconnecte le WebSocket avec le même code et récupère l'état du serveur. Les navigateurs peuvent suspendre complètement le script en arrière-plan : aucune synchronisation n'est garantie pendant la veille. Un salon vide est supprimé après environ deux heures ; un redémarrage Render peut également effacer son état en mémoire. La reprise dépend de la disponibilité du serveur et ne garantit pas l'autorisation de lecture automatique.
+
+### Déploiement Render
+
+Déployez les fichiers modifiés sur le service Render, puis régénérez le favori depuis https://zenparty.onrender.com/ : un ancien favori contient l'ancien code. Le serveur doit recevoir les en-têtes proxy HTTPS ou avoir `ZEN_PUBLIC_URL=https://zenparty.onrender.com` pour générer une adresse WebSocket sécurisée. L'archive fournie n'est pas déployée automatiquement.
 
 ![Générateur de bookmarklet iOS](docs/screenshot-ios.png)
 
@@ -313,7 +325,7 @@ Safari iOS n'accepte pas les extensions classiques. ZenParty génère donc un **
 {
   "ok": true,
   "code": "javascript:(function()%7Bvar%20ZEN_SERVER%3D...%7D)()%3B",
-  "length": 46416,
+  "length": 50219,
   "serverUrl": "http://localhost:3000",
   "wsUrl": "ws://localhost:3000",
   "room": "ZEN-402",
@@ -321,7 +333,7 @@ Safari iOS n'accepte pas les extensions classiques. ZenParty génère donc un **
 }
 ```
 
-Le serveur concatène `zen-core.js` + `bookmarklet.js`, retire les commentaires, puis encode le tout en `encodeURIComponent`. Le bookmarklet est **auto-suffisant** : il ne charge aucune ressource externe, ce qui évite les problèmes de CORS et de CSP.
+Le serveur concatène `zen-core.js` + `bookmarklet.js`, retire les commentaires, puis encode le tout en `encodeURIComponent`. Le bookmarklet est **auto-suffisant** : il ne charge aucun script externe. Cela ne contourne pas les restrictions CSP, notamment sur les styles, les WebSockets ou l'exécution de JavaScript.
 
 ### ⚠️ HTTPS obligatoire
 
@@ -420,6 +432,7 @@ npm i -D playwright && npx playwright install chromium
 npm run test:core         # Cœur de synchro (horloge, directs, anti-rebond)
 npm run test:protocol     # Protocole WebSocket brut (2 clients)
 npm run test:e2e          # 2 onglets de démo + injection du bookmarklet
+node scripts/mobile-test.js  # émulation mobile Chromium : lecteurs accessibles et panneau
 npm run test:extension    # Extension MV3 réelle (Linux : xvfb-run -a npm run test:extension)
 ```
 
@@ -435,12 +448,12 @@ npm run test:extension    # Extension MV3 réelle (Linux : xvfb-run -a npm run t
 
 ## Limites connues
 
-- **DRM (Netflix, Disney+…)** : la balise `<video>` existe, mais le contrôle précis peut être restreint par le navigateur. YouTube, Twitch, Plex, Vimeo, Dailymotion et la plupart des lecteurs HTML5 fonctionnent.
+- **DRM (Netflix, Disney+…)** : la balise `<video>` existe, mais le contrôle précis peut être restreint par le navigateur. La compatibilité des sites et lecteurs dépend de leurs restrictions et doit être vérifiée sur chaque appareil.
 - **Directs** : détectés via `duration === Infinity` ; la vitesse de lecture n'y est jamais modifiée, et le recalage n'intervient qu'au-delà de 3 s.
 - **CSP stricte** : certains sites bloquent l'injection de styles ou de scripts. Le bookmarklet est auto-suffisant, mais un CSP très strict peut empêcher l'injection de la pastille (le script tente alors de continuer sans UI).
-- **Lecture automatique** : un `play()` sans geste utilisateur peut être refusé. Le client retente au premier clic/toucher.
+- **Lecture automatique** : un `play()` sans geste utilisateur peut être refusé. Le client peut retenter au toucher lorsque le salon est en lecture ; un geste direct sur le lecteur peut rester nécessaire.
 - **Vitesse de lecture** : la correction de dérive ajuste `playbackRate` entre 0,94 et 1,06. Si l'utilisateur force une vitesse différente sur le site, elle peut être temporairement écrasée.
-- **Frames** : l'extension s'injecte dans toutes les frames (`all_frames: true`), mais la pastille n'apparaît que dans la frame principale. Les lecteurs en iframe (Vimeo embarqué) peuvent nécessiter un test au cas par cas.
+- **Frames** : le bookmarklet ne peut accéder qu’aux iframes de même origine. L'extension s'injecte dans toutes les frames (`all_frames: true`), mais la pastille n'apparaît que dans la frame principale. Les lecteurs en iframe (Vimeo embarqué) peuvent nécessiter un test au cas par cas.
 - **Salons** : 1000 codes possibles. Pour un service public à forte charge, passer à des codes plus longs et/ou à un stockage persistant.
 - **Service worker MV3** : Chrome peut terminer le worker après inactivité. Le ping toutes les 10 s maintient la connexion active ; en cas d'arrêt, le worker redémarre et se reconnecte au prochain événement.
 

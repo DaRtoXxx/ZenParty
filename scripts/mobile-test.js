@@ -1,0 +1,43 @@
+'use strict';
+// Émulation mobile Chromium : détection des lecteurs accessibles et panneau tactile.
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto('http://localhost:3000/demo.html');
+  const data = await (await fetch('http://localhost:3000/api/bookmarklet?room=ZEN-789&name=Mobile')).json();
+  await page.evaluate(code => (0, eval)(decodeURIComponent(code.slice(11))), data.code);
+  await page.waitForFunction(() => window.__zenPartyBookmarklet && window.__zenPartyBookmarklet.client.isConnected());
+  const result = await page.evaluate(async () => {
+    const api = window.__zenPartyBookmarklet;
+    const original = document.querySelector('video');
+    original.remove();
+    const holder = document.createElement('div');
+    document.body.appendChild(holder);
+    const shadow = holder.attachShadow({mode:'open'});
+    const v = document.createElement('video');
+    v.style.cssText = 'width:300px;height:200px';
+    shadow.appendChild(v);
+    api.sync._scan();
+    const shadowOk = api.sync.video === v;
+    holder.remove();
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const fv = frame.contentDocument.createElement('video');
+    fv.style.cssText = 'width:300px;height:200px';
+    frame.contentDocument.body.appendChild(fv);
+    api.sync._scan();
+    const frameOk = api.sync.video === fv;
+    const pill = document.querySelector('#zenparty-bookmarklet-root').shadowRoot.querySelector('.pill');
+    const touch = pill.getBoundingClientRect().height >= 44;
+    pill.click();
+    const panel = !pill.parentNode.querySelector('.panel').hidden;
+    api.destroy();
+    window.dispatchEvent(new Event('online'));
+    return { shadowOk, frameOk, touch, panel, destroyed: !window.__zenPartyBookmarklet };
+  });
+  console.log('Tests mobile simulé :', result);
+  await browser.close();
+  if (Object.values(result).some(value => !value)) process.exit(1);
+})().catch(e => { console.error(e); process.exit(1); });

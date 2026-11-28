@@ -92,6 +92,24 @@ const videoState = (page) => page.evaluate(() => {
   check('pastille injectée', pill.includes(roomB), JSON.stringify(pill));
   check('pastille connectée', pill.includes('Connecté'), JSON.stringify(pill));
 
+  // Simule une suspension/reprise mobile : une nouvelle socket rejoint le même salon.
+  const prior = await c.evaluate(() => {
+    window.__oldZenSocket = window.__zenPartyBookmarklet.client._ws;
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return window.__zenPartyBookmarklet.client.room;
+  });
+  await c.waitForFunction(() => window.__zenPartyBookmarklet.client.isConnected(), null, { timeout: 8000 });
+  const resumed = await c.evaluate(() => ({
+    newSocket: window.__oldZenSocket !== window.__zenPartyBookmarklet.client._ws,
+    room: window.__zenPartyBookmarklet.client.room,
+    status: document.querySelector('#zenparty-bookmarklet-root').shadowRoot.querySelector('.state').textContent
+  }));
+  check('reprise après suspension et retour au même salon', resumed.newSocket && resumed.room === prior && resumed.status === 'Connecté', JSON.stringify(resumed));
+  await c.evaluate(() => { delete document.hidden; });
+
   // Télécommande depuis le site
   const d = await context.newPage();
   await d.goto(BASE + '/?room=' + roomB);

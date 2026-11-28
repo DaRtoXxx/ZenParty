@@ -84,7 +84,7 @@ function walk(dir, base, out) {
     if (entry.isDirectory()) walk(full, base, out);
     else if (entry.isFile()) {
       if (EXCLUDED_FILES.has(entry.name)) continue;
-      if (EXCLUDED_EXT.has(path.extname(entry.name).toLowerCase())) continue;
+      if (EXCLUDED_EXT.has(path.extname(entry.name).toLowerCase()) && rel !== 'public/zenparty-extension.zip') continue;
       if (path.resolve(full) === outPath) continue;
       out.push(rel);
     }

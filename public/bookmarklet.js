@@ -69,7 +69,7 @@
     ':host{all:initial;}',
     '*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent;}',
     '.wrap{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(320px,calc(100vw - 28px));}',
-    '.pill{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;background:rgba(10,10,10,.94);border:1px solid #262626;color:#fff;font-size:13px;font-weight:500;cursor:pointer;box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:border-color .18s ease,transform .18s ease;}',
+    '.pill{pointer-events:auto;display:flex;align-items:center;min-height:48px;gap:8px;padding:10px 16px;border-radius:999px;background:rgba(10,10,10,.94);border:1px solid #262626;color:#fff;font-size:13px;font-weight:500;cursor:pointer;box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:border-color .18s ease,transform .18s ease;}',
     '.pill:hover{border-color:#E50914;transform:translateY(-1px);}',
     '.pill:active{transform:translateY(0);}',
     '.dot{width:8px;height:8px;border-radius:50%;background:#71717A;flex:0 0 auto;transition:background .2s ease,box-shadow .2s ease;}',
@@ -83,14 +83,14 @@
     '.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}',
     '.brand{font-size:13px;font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:8px;}',
     '.brand i{width:18px;height:18px;border-radius:5px;background:#E50914;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;color:#fff;}',
-    '.x{background:none;border:0;color:#71717A;font-size:20px;line-height:1;cursor:pointer;padding:0 2px;}',
+    '.x{min-width:44px;min-height:44px;background:none;border:0;color:#71717A;font-size:20px;line-height:1;cursor:pointer;padding:0 2px;}',
     '.x:hover{color:#fff;}',
     '.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}',
     '.kv{background:#141414;border:1px solid #222;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:3px;}',
     '.kv span{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#71717A;}',
     '.kv b{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;}',
     '.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}',
-    '.btn{height:38px;border-radius:10px;border:1px solid #333;background:#1B1B1B;color:#fff;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation;transition:background .15s ease,border-color .15s ease;}',
+    '.btn{min-height:44px;border-radius:10px;border:1px solid #333;background:#1B1B1B;color:#fff;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation;transition:background .15s ease,border-color .15s ease;}',
     '.btn:hover{border-color:#555;background:#222;}',
     '.btn.primary{background:#E50914;border-color:#E50914;}',
     '.btn.primary:hover{background:#F6121D;border-color:#F6121D;}',
@@ -122,7 +122,7 @@
         '<span class="dot"></span>' +
         '<span class="code">' + ROOM + '</span>' +
         '<span class="sep"></span>' +
-        '<span class="state">Connexion…</span>' +
+        '<span class="state" role="status" aria-live="polite">Connexion…</span>' +
       '</div>' +
       '<div class="panel" hidden>' +
         '<div class="head"><span class="brand"><i>▶</i> ZenParty</span>' +
@@ -154,6 +154,7 @@
     els.video = wrap.querySelector('.video');
     els.warn = wrap.querySelector('.warn');
 
+    wrap.querySelector('.x').addEventListener('click', togglePanel);
     els.pill.addEventListener('click', togglePanel);
     els.pill.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -206,9 +207,9 @@
 
   function updateStatus(status) {
     if (!els.state) return;
-    setDot(status);
+    setDot(status === 'online' && !client.isConnected() ? 'connecting' : status);
     if (status === 'online') {
-      els.state.textContent = 'Connecté';
+      els.state.textContent = 'Connexion au salon…';
     } else if (status === 'connecting') {
       els.state.textContent = 'Connexion…';
     } else {
@@ -298,6 +299,9 @@
   });
 
   client.on('welcome', function () {
+    if (els.state) els.state.textContent = 'Connecté';
+    setDot('online');
+    if (els.warn) els.warn.hidden = true;
     renderPeers();
     toast('Connecté au salon ' + ROOM + '.');
   });
@@ -338,10 +342,10 @@
   // iOS peut bloquer play() sans geste : on retente au premier toucher.
   function unlock() {
     try {
-      if (client.getState().playing) {
-        var v = sync.video;
-        if (v && v.paused && typeof sync._safePlay === 'function') sync._safePlay(v);
-      }
+      if (!client.getState().playing) return;
+      var v = sync.video;
+      if (!v) return;
+      if (v.paused && typeof sync._safePlay === 'function') sync._safePlay(v);
     } catch (err) {
       /* ignore */
     }
