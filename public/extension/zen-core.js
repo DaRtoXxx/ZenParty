@@ -376,6 +376,14 @@
         this._emit('welcome', msg);
         break;
 
+      case 'media':
+        this._emit('media', msg.media);
+        break;
+
+      case 'media_error':
+        this._emit('media-error', msg.message);
+        break;
+
       case 'state':
         this._applyState(msg);
         this._emit('state', this.getState());
@@ -529,6 +537,11 @@
 
   ZenPartyClient.prototype.toggle = function () {
     return this._state.playing ? this.pause() : this.play();
+  };
+
+  ZenPartyClient.prototype.extractMedia = function (url) {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'media_extract', url: url });
   };
 
   ZenPartyClient.prototype.sendChat = function (text) {

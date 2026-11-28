@@ -1,0 +1,28 @@
+'use strict';
+const assert = require('assert');
+const extractor = require('../media-extractor');
+const { chromium } = require('playwright');
+(async () => {
+  for (const url of ['http://example.com/a', 'https://127.0.0.1/', 'https://[::1]/', 'https://localhost/', 'https://example.com:8443/', 'https://u:p@example.com/']) assert.throws(() => extractor.parseUrl(url), url);
+  assert.deepStrictEqual(extractor.candidates('<video src="/movie.mp4?a=1&amp;b=2"></video><meta property="og:video" content="https://x.test/a.m3u8">'), ['/movie.mp4?a=1&b=2','https://x.test/a.m3u8']);
+  for (const host of ['127.0.0.1','10.0.0.1','169.254.169.254','192.168.1.1']) await assert.rejects(extractor.resolvePublic({hostname:host}));
+  console.log('✓ URL et adresses internes rejetées ; extraction HTML vérifiée');
+  const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+  const ctx = await browser.newContext({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
+  await ctx.route('https://www.w3schools.com/html/mov_bbb.mp4', route => route.fulfill({path:require('path').join(__dirname,'../public/demo/zenparty-sample.mp4'),contentType:'video/mp4',headers:{'access-control-allow-origin':'*'}}));
+  const a = await ctx.newPage(), b = await ctx.newPage();
+  const room = 'ZEN-' + String(Math.floor(100 + Math.random() * 800));
+  await Promise.all([a.goto('http://localhost:3000/lecteur.html?room='+room), b.goto('http://localhost:3000/lecteur.html?room='+room)]);
+  await Promise.all([a.waitForFunction(() => document.querySelector('#connection').textContent.includes('Connecté')),b.waitForFunction(() => document.querySelector('#connection').textContent.includes('Connecté'))]);
+  await a.fill('#url','https://www.w3schools.com/html/html5_video.asp');
+  await a.click('#extractBtn');
+  await Promise.all([a.waitForFunction(() => document.querySelector('#video').readyState >= 1, null,{timeout:15000}), b.waitForFunction(() => document.querySelector('#video').readyState >= 1,null,{timeout:15000})]);
+  assert((await b.locator('#message').innerText()).includes('reçue'));
+  await a.evaluate(() => document.querySelector('#video').play());
+  await b.waitForFunction(() => !document.querySelector('#video').paused,null,{timeout:7000});
+  await b.reload();
+  await b.waitForFunction(() => document.querySelector('#video').readyState >= 1,null,{timeout:15000});
+  await b.waitForFunction(() => !document.querySelector('#video').paused,null,{timeout:7000});
+  console.log('✓ partage du flux, lecture synchronisée et restauration après reconnexion');
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

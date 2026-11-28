@@ -291,6 +291,18 @@ Aucune télémétrie, aucun appel réseau tiers. Le code est lisible et auditabl
 
 ---
 
+## Lecteur partagé par URL de page
+
+Fonction complémentaire : créez/rejoignez un salon sur le site et choisissez **Ouvrir le lecteur partagé**. Sur `lecteur.html`, collez une adresse HTTPS de page publique puis choisissez **Analyser et partager au salon**. Chaque participant ouvre la même page de lecteur et rejoint le même code ; le flux reçu est chargé automatiquement. Le salon est mis en pause au changement de vidéo. Sur mobile, touchez Lecture si le navigateur refuse la lecture automatique. Vous pouvez aussi fournir une URL directe HTTPS MP4/WebM/HLS.
+
+Le serveur récupère le HTML public et recherche les attributs `src` de `<video>` / `<source>` et certaines métadonnées `og:video` / `twitter:player:stream` dont le chemin se termine par `.mp4`, `.webm`, `.m3u8`, etc. Les URL relatives sont résolues par rapport à la page finale après redirection. Pas d'exécution JavaScript, cookies, authentification, analyse du réseau ni intégration de VideoGrabberExtension : les sites qui construisent leurs flux dynamiquement ne sont pas pris en charge. La première source reconnue est utilisée. Le serveur ne relaie pas la vidéo.
+
+Le lecteur utilise HLS natif quand disponible, sinon **hls.js 1.6.13** inclus dans `public/vendor/` (licence MIT dans `HLS-LICENSE`). HLS via hls.js demande que les manifests et segments autorisent CORS. Les URL expirées, flux DRM/chiffrés, en-têtes Referer ou sessions obligatoires, codecs incompatibles et blocages réseau restent des limites. Les flux temps réel ne garantissent pas une synchronisation image par image.
+
+**Sécurité et confidentialité :** l'adresse du flux (y compris ses éventuels jetons dans l'URL) est communiquée à tous les membres et conservée en mémoire dans le salon. Les codes ZenParty n'ont que 1 000 possibilités et il n'y a pas d'authentification : ils ne sont pas secrets. N'utilisez pas cette fonction pour des flux privés ou sensibles ; ajoutez des salons authentifiés et des contrôles d'accès avant une mise en production ouverte. L'extracteur limite les requêtes (4 simultanées, 30/minute globalement, 5 secondes entre demandes par connexion), n'accepte que HTTPS port 443 sans identifiants, bloque les IP littérales et adresses IPv4 non publiques, épingle le DNS à chaque requête et redirection, limite redirections, durée et taille HTML ; il n'envoie aucun cookie. Les hôtes uniquement IPv6 ne sont pas pris en charge. Ces protections ne remplacent pas un filtrage réseau sortant dédié. Tout participant peut remplacer le flux.
+
+La source et l'état restent en mémoire tant que le salon existe. Un salon vide est nettoyé après environ 2 h et un redémarrage Render peut perdre les données. Déployez le code mis à jour sur Render avant utilisation. Test navigateur : `npm run test:gateway` (nécessite Playwright et l'accès à une page publique externe ; la réponse vidéo est simulée localement).
+
 ## Bookmarklet iOS
 
 ZenParty génère un **favori JavaScript** qui fonctionne sans extension lorsque le navigateur et le site autorisent son exécution. Il peut être utilisé sur Safari iOS et, selon sa version, Chrome Android.
@@ -325,7 +337,7 @@ Déployez les fichiers modifiés sur le service Render, puis régénérez le fav
 {
   "ok": true,
   "code": "javascript:(function()%7Bvar%20ZEN_SERVER%3D...%7D)()%3B",
-  "length": 50219,
+  "length": 50583,
   "serverUrl": "http://localhost:3000",
   "wsUrl": "ws://localhost:3000",
   "room": "ZEN-402",

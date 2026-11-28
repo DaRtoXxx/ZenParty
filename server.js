@@ -19,6 +19,9 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const mediaExtractor = require('./media-extractor');
+let mediaJobs = 0;
+let mediaRequests = [];
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -263,6 +266,8 @@ function getOrCreateRoom(code) {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       state: { playing: false, position: 0, baseTime: Date.now() },
+      media: null,
+      mediaRevision: 0,
       peers: new Map()
     };
     rooms.set(code, room);
@@ -465,6 +470,7 @@ function handleHello(peer, msg) {
   send(peer, {
     t: 'welcome',
     room: code,
+    media: room.media,
     you: peer.id,
     state: Object.assign({}, room.state, { position: currentPosition(room) }),
     peers: listPeers(room),
@@ -543,6 +549,34 @@ function handleChat(peer, msg) {
   send(peer, Object.assign({}, message, { self: true }));
 }
 
+// L'analyse est déclenchée explicitement par un membre du salon, jamais automatiquement.
+async function handleExtract(peer, msg) {
+  if (!peer.roomCode || peer.closed) return;
+  const room = rooms.get(peer.roomCode);
+  if (!room) return;
+  const stamp = Date.now();
+  mediaRequests = mediaRequests.filter(time => stamp - time < 60000);
+  if (stamp - (peer.lastExtractAt || 0) < 5000 || mediaJobs >= 4 || mediaRequests.length >= 30) {
+    return send(peer, { t: 'media_error', message: 'Veuillez patienter avant une nouvelle analyse.' });
+  }
+  peer.lastExtractAt = stamp;
+  mediaRequests.push(stamp);
+  const revision = ++room.mediaRevision;
+  const roomCode = peer.roomCode;
+  mediaJobs++;
+  try {
+    const media = await mediaExtractor.extract(msg.url);
+    if (peer.closed || peer.roomCode !== roomCode || rooms.get(roomCode) !== room || room.mediaRevision !== revision) return;
+    room.media = media;
+    room.state = { playing: false, position: 0, baseTime: Date.now() };
+    room.updatedAt = Date.now();
+    broadcast(room, { t: 'state', playing: false, position: 0, baseTime: room.state.baseTime });
+    broadcast(room, { t: 'media', media });
+  } catch (err) {
+    if (!peer.closed && peer.roomCode === roomCode && room.mediaRevision === revision) send(peer, { t: 'media_error', message: err.message || 'Analyse impossible.' });
+  } finally { mediaJobs--; }
+}
+
 function onTextMessage(peer, text) {
   if (text.length > MAX_PAYLOAD) return;
 
@@ -567,6 +601,8 @@ function onTextMessage(peer, text) {
       return handleState(peer, { playing: undefined, position: msg.position });
     case 'chat':
       return handleChat(peer, msg);
+    case 'media_extract':
+      return handleExtract(peer, msg);
     case 'ping':
       return send(peer, { t: 'pong', c: msg.c, s: Date.now() });
     case 'bye':

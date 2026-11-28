@@ -14,7 +14,8 @@
     "test:protocol": "node scripts/smoke-test.js",
     "test:e2e": "node scripts/e2e-test.js",
     "test:extension": "node scripts/extension-test.js",
-    "test:core": "node scripts/core-test.js"
+    "test:core": "node scripts/core-test.js",
+    "test:gateway": "node scripts/gateway-test.js"
   },
   "engines": {
     "node": ">=18"

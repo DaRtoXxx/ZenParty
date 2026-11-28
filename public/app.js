@@ -360,6 +360,7 @@
     resetChat();
     setConn('connecting');
     $('#roomCode').textContent = code;
+    $('#gatewayLink').href = 'lecteur.html?room=' + encodeURIComponent(code) + '&server=' + encodeURIComponent(app.server);
     $('#bmRoomBadge').textContent = code;
     $('#peerList').textContent = '';
     $('#peerCount').textContent = '1';
